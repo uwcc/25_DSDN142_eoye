@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EOYE Carousel</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .carousel-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        iframe.active {
+            opacity: 1;
+            z-index: 1;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            z-index: 1000;
+            font-size: 14px;
+            opacity: 1;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .controls.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .control-trigger {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 200px;
+            height: 100vh;
+            z-index: 999;
+            pointer-events: auto;
+        }
+
+        .controls button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .controls button:hover {
+            background: #45a049;
+        }
+
+        .controls input {
+            width: 60px;
+            padding: 5px;
+            margin: 5px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+
+        .indicator {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            z-index: 1000;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="carousel-container">
+        <!-- Iframes will be created dynamically from carousel-config.json -->
+    </div>
+
+    <div class="control-trigger"></div>
+
+    <div class="indicator">
+        <div id="current-title" style="font-weight: bold; font-size: 18px;">Illustrative Flowers</div>
+        <div id="current-author" style="font-size: 14px; color: #ccc;">Daniel Metcalfe</div>
+    </div>
+
+    <div class="controls hidden">
+        <div>
+            <strong>Carousel Controls</strong>
+        </div>
+        <div style="margin: 10px 0; color: #ccc;">
+            Next in: <span id="countdown" style="font-weight: bold; color: #4CAF50;">60</span>s
+        </div>
+        <div>
+            Interval (seconds): <input type="number" id="interval" value="60" min="1" max="600">
+            <button onclick="updateInterval()">Update</button>
+        </div>
+        <div>
+            <button onclick="previousFrame()">← Previous</button>
+            <button onclick="togglePause()" id="pauseBtn">Pause</button>
+            <button onclick="nextFrame()">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        let frames = [];
+        let currentIndex = 0;
+        let interval = 60; // seconds
+        let isPaused = false;
+        let intervalId = null;
+        let countdownId = null;
+        let timeRemaining = 60;
+
+        // Load configuration from JSON
+        async function loadConfig() {
+            try {
+                const response = await fetch('carousel-config.json');
+                const config = await response.json();
+
+                // Set interval from config
+                interval = config.interval || 60;
+                timeRemaining = interval;
+                document.getElementById('interval').value = interval;
+                updateCountdownDisplay();
+
+                // Create frames data from config
+                frames = config.items.map((item, index) => ({
+                    id: `frame${index}`,
+                    subdirectory: item.subdirectory,
+                    title: item.title,
+                    author: item.author,
+                    url: `${item.subdirectory}/index.html`
+                }));
+
+                // Create iframes dynamically
+                const container = document.querySelector('.carousel-container');
+                frames.forEach((frame, index) => {
+                    const iframe = document.createElement('iframe');
+                    iframe.id = frame.id;
+                    // Only load the first iframe initially, others stay blank to prevent background execution
+                    if (index === 0) {
+                        iframe.src = frame.url;
+                        iframe.classList.add('active');
+                    } else {
+                        iframe.src = 'about:blank';
+                    }
+                    container.appendChild(iframe);
+                });
+
+                // Initialize carousel
+                showFrame(0);
+                startCarousel();
+            } catch (error) {
+                console.error('Failed to load carousel config:', error);
+            }
+        }
+
+        function showFrame(index) {
+            // Hide all frames
+            frames.forEach((frame, i) => {
+                const element = document.getElementById(frame.id);
+                if (element) {
+                    if (i === index) {
+                        // Load the frame we're about to show (fresh each time)
+                        console.log(`Loading frame ${i}`);
+                        element.src = frame.url;
+                        element.classList.add('active');
+                    } else {
+                        // When hiding a frame, stop it by setting to about:blank
+                        if (element.classList.contains('active')) {
+                            console.log(`Stopping frame ${i} to prevent background execution`);
+                            // Use a slight delay to allow fade-out animation to complete
+                            setTimeout(() => {
+                                element.src = 'about:blank';
+                            }, 500);
+                        }
+                        element.classList.remove('active');
+                    }
+                }
+            });
+
+            // Update indicator with title and author
+            document.getElementById('current-title').textContent = frames[index].title;
+            document.getElementById('current-author').textContent = frames[index].author;
+            currentIndex = index;
+        }
+
+        function nextFrame() {
+            currentIndex = (currentIndex + 1) % frames.length;
+            showFrame(currentIndex);
+            // Reset carousel timer when manually advancing
+            if (!isPaused) {
+                startCarousel();
+            }
+        }
+
+        function previousFrame() {
+            currentIndex = (currentIndex - 1 + frames.length) % frames.length;
+            showFrame(currentIndex);
+            // Reset carousel timer when manually going back
+            if (!isPaused) {
+                startCarousel();
+            }
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            const btn = document.getElementById('pauseBtn');
+            btn.textContent = isPaused ? 'Resume' : 'Pause';
+
+            if (isPaused) {
+                clearInterval(intervalId);
+                clearInterval(countdownId);
+            } else {
+                startCarousel();
+            }
+        }
+
+        function updateInterval() {
+            const newInterval = parseInt(document.getElementById('interval').value);
+            if (newInterval > 0 && newInterval <= 600) {
+                interval = newInterval;
+                if (!isPaused) {
+                    clearInterval(intervalId);
+                    startCarousel();
+                }
+            }
+        }
+
+        function startCarousel() {
+            // Clear existing timers
+            clearInterval(intervalId);
+            clearInterval(countdownId);
+
+            // Reset countdown
+            timeRemaining = interval;
+            updateCountdownDisplay();
+
+            // Start carousel timer
+            intervalId = setInterval(nextFrame, interval * 1000);
+
+            // Start countdown timer (updates every second)
+            countdownId = setInterval(() => {
+                timeRemaining--;
+                updateCountdownDisplay();
+                if (timeRemaining <= 0) {
+                    timeRemaining = interval;
+                }
+            }, 1000);
+        }
+
+        function updateCountdownDisplay() {
+            const countdownEl = document.getElementById('countdown');
+            if (countdownEl) {
+                countdownEl.textContent = timeRemaining;
+            }
+        }
+
+        // Control visibility using trigger zone
+        const trigger = document.querySelector('.control-trigger');
+        const controls = document.querySelector('.controls');
+
+        // Show controls when hovering over trigger zone
+        trigger.addEventListener('mouseenter', () => {
+            controls.classList.remove('hidden');
+        });
+
+        // Hide controls when leaving trigger zone (unless entering controls)
+        trigger.addEventListener('mouseleave', (e) => {
+            // Check if we're moving to the controls
+            if (!controls.contains(e.relatedTarget)) {
+                controls.classList.add('hidden');
+            }
+        });
+
+        // Keep controls visible when hovering over them
+        controls.addEventListener('mouseenter', () => {
+            controls.classList.remove('hidden');
+        });
+
+        // Hide controls when leaving controls area
+        controls.addEventListener('mouseleave', () => {
+            controls.classList.add('hidden');
+        });
+
+        // Initialize
+        loadConfig();
+    </script>
+</body>
+</html>

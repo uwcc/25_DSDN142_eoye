@@ -1,0 +1,35 @@
+{
+  "interval": 60,
+  "items": [
+    {
+      "subdirectory": "react-DanielMetcalfe-main illustrative flowers",
+      "title": "Illustrative Flowers",
+      "author": "Daniel Metcalfe"
+    },
+    {
+      "subdirectory": "react-Tomer2007-main - fighting game",
+      "title": "Hand Fight",
+      "author": "Tomer Hirschauge"
+    },
+    {
+      "subdirectory": "react-foolofaperegrin-main sandbox toy",
+      "title": "Sandbox",
+      "author": "Peregrin Hyde"
+    },
+    {
+      "subdirectory": "react-lilyh06-main crab",
+      "title": "Crab",
+      "author": "Lily Hagen"
+    },
+    {
+      "subdirectory": "react-su-jinxi-main cute ghost",
+      "title": "Halloween Puppet",
+      "author": "Jinxi Su"
+    },
+    {
+      "subdirectory": "react-tianao1105-main spooky puppet",
+      "title": "Skeleton Marionette",
+      "author": "Tianao Wang"
+    }
+  ]
+}
